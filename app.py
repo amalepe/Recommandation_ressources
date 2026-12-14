@@ -1,12 +1,41 @@
+import requests
 import pandas as pd
 import streamlit as st
 
-from moteur import load_artifacts, recommend
+import json
+from pathlib import Path
+
+url = "https://recommandationressources-production.up.railway.app/recommend"
+
+def recommander_api(historique, modele, lam):
+
+    data = {
+        "historique": historique,
+        "modele": modele,
+        "lam": lam
+    }
+
+    response = requests.post(url, json=data, timeout=60)
+    response.raise_for_status()
+
+    return response.json()["recommandations"]
 
 
-@st.cache_resource
-def charger_modeles():
-    return load_artifacts()
+@st.cache_data
+def charger_donnees():
+
+    dossier = Path(__file__).resolve().parent / "recommandation_oulad"
+
+    with open(dossier / "config.json", encoding="utf-8") as f:
+        config = json.load(f)
+
+    catalogue = pd.read_csv(dossier / "catalogue.csv")
+
+    return {
+        "config": config,
+        "catalogue": catalogue,
+        "ids": config["ids_ressources"]
+    }
 
 
 st.set_page_config(page_title="OULAD – Recommandation de ressources", page_icon="📚")
@@ -14,7 +43,7 @@ st.title("Recommandation de ressources pédagogiques")
 st.write("Démo du moteur séquentiel entraîné sur OULAD.")
 
 try:
-    artifacts = charger_modeles()
+    artifacts = charger_donnees()
 except Exception as error:
     st.error(str(error))
     st.info("Place le dossier `recommandation_oulad` à côté de `app.py`, puis relance l’application.")
@@ -41,22 +70,38 @@ selected_history = st.multiselect(
 )
 
 if st.button("Générer les recommandations", type="primary"):
-    results = recommend(model_name, selected_history, artifacts, lam)
-    id_to_idx = {i + 1: resource_id for i, resource_id in enumerate(resource_ids)}
-    rows = []
-    catalogue = artifacts["catalogue"].set_index("id_site")
+    #st.write(selected_history, model_name, lam)
+    try:
+        results = recommander_api(
+            selected_history,
+            model_name,
+            lam
+        )
 
-    for rank, internal_id in enumerate(results, start=1):
-        resource_id = id_to_idx[int(internal_id)]
-        row = {"Rang": rank, "ID de la ressource": resource_id}
-        if resource_id in catalogue.index:
-            metadata = catalogue.loc[resource_id]
-            for column in ("activity_type", "week_from", "week_to"):
-                if column in catalogue.columns and pd.notna(metadata[column]):
-                    row[column] = metadata[column]
-        rows.append(row)
+        rows = []
+        catalogue = artifacts["catalogue"].set_index("id_site")
 
-    st.subheader("Ressources recommandées")
-    st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
-    if not selected_history:
-        st.caption("Aucun historique fourni : la popularité sert de solution de repli.")
+        for rank, resource_id in enumerate(results, start=1):
+
+            row = {
+                "Rang": rank,
+                "ID de la ressource": resource_id
+            }
+
+            if resource_id in catalogue.index:
+                metadata = catalogue.loc[resource_id]
+
+                for column in ("activity_type", "week_from", "week_to"):
+                    if column in catalogue.columns and pd.notna(metadata[column]):
+                        row[column] = metadata[column]
+
+            rows.append(row)
+
+        st.subheader("Ressources recommandées")
+        st.dataframe(pd.DataFrame(rows), hide_index=True)
+
+        if not selected_history:
+            st.caption("Cold-start : recommandations par popularité.")
+
+    except requests.exceptions.RequestException as error:
+        st.error(f"Erreur de connexion à l'API : {error}")
