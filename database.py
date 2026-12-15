@@ -1,0 +1,41 @@
+import os
+import psycopg2
+
+
+# Connexion à PostgreSQL
+
+def connexion():
+
+    return psycopg2.connect(
+        os.environ["DATABASE_URL"]
+    )
+
+
+# Création des tables
+
+def initialiser_db():
+
+    conn = connexion()
+    curseur = conn.cursor()
+
+    curseur.execute("""
+        CREATE TABLE IF NOT EXISTS etudiants (
+            student_id VARCHAR(30) PRIMARY KEY,
+            date_inscription TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
+    curseur.execute("""
+        CREATE TABLE IF NOT EXISTS interactions (
+            id SERIAL PRIMARY KEY,
+            student_id VARCHAR(30) REFERENCES etudiants(student_id),
+            resource_id VARCHAR(20) NOT NULL,
+            interaction_type VARCHAR(30) NOT NULL,
+            rating INTEGER CHECK (rating BETWEEN 1 AND 5),
+            timestamp TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
+    conn.commit()
+    curseur.close()
+    conn.close()

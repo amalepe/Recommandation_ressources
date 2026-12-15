@@ -1,0 +1,10 @@
+{
+    "N": 30,
+    "K": 5,
+    "gamma": 1.0,
+    "modele_principal": "SASRec",
+    "modele_comparaison": "BERT4Rec",
+    "poids_contenu": 1.0,
+    "poids_sequentiel": 0.0,
+    "modeles_ajustes": false
+}
