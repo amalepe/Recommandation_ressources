@@ -5,7 +5,14 @@ from typing import Literal
 from moteur import load_artifacts, recommend
 from moteur_reel import recommander_reel, config_reel
 import os
-from database import initialiser_db, ajouter_etudiant
+from fastapi import FastAPI, HTTPException
+from psycopg2.errors import ForeignKeyViolation
+
+from database import (
+    initialiser_db,
+    ajouter_etudiant,
+    ajouter_interaction
+)
 
 app = FastAPI(title="API de recommandation pédagogique")
 
@@ -113,4 +120,66 @@ def enregistrer_etudiant(req: Etudiant):
     return {
         "message": message,
         "student_id": req.student_id
+    }
+
+# Informations d'une interaction
+
+class Interaction(BaseModel):
+
+    student_id: str = Field(
+        min_length=1,
+        max_length=30
+    )
+
+    resource_id: str = Field(
+        pattern=r"^R(00[1-9]|0[12][0-9]|030)$"
+    )
+
+    interaction_type: Literal[
+        "consultation",
+        "evaluation"
+    ] = "consultation"
+
+    rating: int | None = Field(
+        default=None,
+        ge=1,
+        le=5
+    )
+# 7. Enregistrement d'une interaction
+
+@app.post("/interaction")
+def enregistrer_interaction(req: Interaction):
+
+    if req.interaction_type == "evaluation" and req.rating is None:
+        raise HTTPException(
+            status_code=422,
+            detail="Une évaluation nécessite une note"
+        )
+
+    if req.interaction_type == "consultation" and req.rating is not None:
+        raise HTTPException(
+            status_code=422,
+            detail="Une consultation ne nécessite pas de note"
+        )
+
+    try:
+        ajouter_interaction(
+            req.student_id,
+            req.resource_id,
+            req.interaction_type,
+            req.rating
+        )
+
+    except ForeignKeyViolation:
+        raise HTTPException(
+            status_code=404,
+            detail="Étudiant inexistant"
+        )
+
+    return {
+        "message": "Interaction enregistrée avec succès",
+        "student_id": req.student_id,
+        "resource_id": req.resource_id,
+        "interaction_type": req.interaction_type,
+        "rating": req.rating
     }

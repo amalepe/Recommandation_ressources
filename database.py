@@ -63,3 +63,25 @@ def ajouter_etudiant(student_id):
 
     finally:
         conn.close()
+
+# Enregistrement d'une interaction
+
+def ajouter_interaction(student_id, resource_id,
+                        interaction_type, rating=None):
+
+    conn = connexion()
+
+    try:
+        with conn.cursor() as curseur:
+
+            curseur.execute("""
+                INSERT INTO interactions
+                (student_id, resource_id, interaction_type, rating)
+                VALUES (%s, %s, %s, %s)
+            """, (student_id, resource_id,
+                  interaction_type, rating))
+
+        conn.commit()
+
+    finally:
+        conn.close()
