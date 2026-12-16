@@ -5,7 +5,7 @@ from typing import Literal
 from moteur import load_artifacts, recommend
 from moteur_reel import recommander_reel, config_reel
 import os
-from database import initialiser_db
+from database import initialiser_db, ajouter_etudiant
 
 app = FastAPI(title="API de recommandation pédagogique")
 
@@ -68,6 +68,15 @@ def recommandation(req: Requete):
         "recommandations": ressources
     }
 
+# Informations de l'étudiant
+
+class Etudiant(BaseModel):
+
+    student_id: str = Field(
+        min_length=1,
+        max_length=30,
+        pattern=r"^[a-zA-Z0-9_-]+$"
+    )
 
 # 5. Recommandation du catalogue réel
 
@@ -88,3 +97,20 @@ def demarrage():
     if os.getenv("DATABASE_URL"):
         initialiser_db()
         print("Base de données initialisée.")
+
+# 6. Enregistrement d'un étudiant
+
+@app.post("/etudiant")
+def enregistrer_etudiant(req: Etudiant):
+
+    ajoute = ajouter_etudiant(req.student_id)
+
+    if ajoute:
+        message = "Étudiant enregistré avec succès"
+    else:
+        message = "Étudiant déjà existant"
+
+    return {
+        "message": message,
+        "student_id": req.student_id
+    }

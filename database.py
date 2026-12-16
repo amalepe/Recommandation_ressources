@@ -39,3 +39,27 @@ def initialiser_db():
     conn.commit()
     curseur.close()
     conn.close()
+
+    # Enregistrement d'un étudiant
+
+def ajouter_etudiant(student_id):
+
+    conn = connexion()
+
+    try:
+        with conn.cursor() as curseur:
+
+            curseur.execute("""
+                INSERT INTO etudiants (student_id)
+                VALUES (%s)
+                ON CONFLICT (student_id) DO NOTHING
+            """, (student_id,))
+
+            ajoute = curseur.rowcount > 0
+
+        conn.commit()
+
+        return ajoute
+
+    finally:
+        conn.close()
