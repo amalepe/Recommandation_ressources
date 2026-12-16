@@ -11,7 +11,8 @@ from psycopg2.errors import ForeignKeyViolation
 from database import (
     initialiser_db,
     ajouter_etudiant,
-    ajouter_interaction
+    ajouter_interaction,
+    recuperer_historique
 )
 
 app = FastAPI(title="API de recommandation pédagogique")
@@ -182,4 +183,17 @@ def enregistrer_interaction(req: Interaction):
         "resource_id": req.resource_id,
         "interaction_type": req.interaction_type,
         "rating": req.rating
+    }
+
+# 8. Historique d'un étudiant
+
+@app.get("/historique/{student_id}")
+def historique_etudiant(student_id: str):
+
+    historique = recuperer_historique(student_id)
+
+    return {
+        "student_id": student_id,
+        "nombre_interactions": len(historique),
+        "historique": historique
     }

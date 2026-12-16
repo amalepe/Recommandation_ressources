@@ -85,3 +85,27 @@ def ajouter_interaction(student_id, resource_id,
 
     finally:
         conn.close()
+# Récupération de l'historique d'un étudiant
+
+def recuperer_historique(student_id):
+
+    conn = connexion()
+
+    try:
+        with conn.cursor() as curseur:
+
+            curseur.execute("""
+                SELECT resource_id
+                FROM interactions
+                WHERE student_id = %s
+                ORDER BY timestamp ASC, id ASC
+            """, (student_id,))
+
+            resultats = curseur.fetchall()
+
+            historique = [ligne[0] for ligne in resultats]
+
+            return historique
+
+    finally:
+        conn.close()
