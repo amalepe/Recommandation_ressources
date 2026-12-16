@@ -197,3 +197,31 @@ def historique_etudiant(student_id: str):
         "nombre_interactions": len(historique),
         "historique": historique
     }
+# 9. Recommandation personnalisée par étudiant
+
+@app.get("/recommend/etudiant/{student_id}")
+def recommandation_etudiant(student_id: str):
+
+    # Récupérer l'historique depuis PostgreSQL
+    historique = recuperer_historique(student_id)
+
+    # Vérifier la présence d'interactions
+    if not historique:
+        return {
+            "student_id": student_id,
+            "message": "Aucune interaction disponible",
+            "recommandations": []
+        }
+
+    # Appeler notre moteur de recommandation
+    resultats = recommander_reel(historique)
+
+    # Retourner les recommandations
+    return {
+        "student_id": student_id,
+        "nombre_interactions": len(historique),
+        "historique": historique,
+        "gamma": config_reel["gamma"],
+        "recommandations":
+            resultats["resource_id"].tolist()
+    }    
